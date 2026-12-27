@@ -1,756 +1,178 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>Kuyumcu Sipariş Takip</title>
-
-  <!-- iPhone Safari Tam Ekran (PWA) Ayarları -->
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Sipariş Takip" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#065f46" />
-  <link id="apple-icon" rel="apple-touch-icon" href="" />
-  <link id="pwa-manifest" rel="manifest" href="" />
-
-  <style>
-    :root {
-      --green-dark: #064e3b;
-      --green-main: #065f46;
-      --green-light: #10b981;
-      --green-soft: #ecfdf5;
-      --gold: #d97706;
-      --gold-bright: #f59e0b;
-      --gold-soft: #fef3c7;
-      --bg: #f8fafc;
-      --card: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --danger: #dc2626;
-      --danger-soft: #fee2e2;
-      --radius: 16px;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    body {
-      margin: 0;
-      padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: calc(90px + env(safe-area-inset-bottom));
-    }
-
-    header {
-      background: linear-gradient(135deg, var(--green-dark), var(--green-main));
-      color: #fff;
-      padding: calc(18px + env(safe-area-inset-top)) 16px 18px;
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      box-shadow: 0 4px 16px rgba(6, 78, 59, 0.18);
-    }
-
-    .header-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      max-width: 680px;
-      margin: 0 auto;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .brand-icon {
-      width: 38px;
-      height: 38px;
-      border-radius: 12px;
-      background: rgba(245, 158, 11, 0.2);
-      border: 1.5px solid var(--gold-bright);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 20px;
-    }
-
-    .brand h1 {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -0.2px;
-    }
-
-    .brand p {
-      margin: 2px 0 0;
-      font-size: 12px;
-      color: #a7f3d0;
-    }
-
-    .header-actions {
-      display: flex;
-      gap: 6px;
-    }
-
-    .icon-btn {
-      background: rgba(255, 255, 255, 0.14);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      color: #fff;
-      border-radius: 10px;
-      padding: 8px 10px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    main {
-      max-width: 680px;
-      margin: 0 auto;
-      padding: 14px;
-    }
-
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 14px;
-    }
-
-    .stat-box {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 10px 8px;
-      text-align: center;
-    }
-
-    .stat-num {
-      font-size: 20px;
-      font-weight: 800;
-      color: var(--green-main);
-    }
-
-    .stat-num.warn {
-      color: var(--gold);
-    }
-
-    .stat-num.danger {
-      color: var(--danger);
-    }
-
-    .stat-label {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 2px;
-      font-weight: 600;
-    }
-
-    .panel {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 14px;
-      margin-bottom: 14px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-    }
-
-    .panel-title {
-      font-size: 14px;
-      font-weight: 700;
-      margin: 0 0 8px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      color: var(--green-dark);
-    }
-
-    .quick-row {
-      display: flex;
-      gap: 8px;
-    }
-
-    input, select, textarea {
-      width: 100%;
-      padding: 11px 12px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      font-size: 14px;
-      background: #fff;
-      color: var(--text);
-      font-family: inherit;
-      outline: none;
-    }
-
-    input:focus, select:focus, textarea:focus {
-      border-color: var(--green-main);
-      box-shadow: 0 0 0 3px rgba(6, 95, 70, 0.12);
-    }
-
-    .btn {
-      border: none;
-      border-radius: 12px;
-      padding: 11px 14px;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      white-space: nowrap;
-    }
-
-    .btn-primary {
-      background: var(--green-main);
-      color: #fff;
-    }
-
-    .btn-gold {
-      background: var(--gold-soft);
-      color: var(--gold);
-      border: 1px solid #fcd34d;
-    }
-
-    .btn-soft {
-      background: var(--green-soft);
-      color: var(--green-dark);
-      border: 1px solid #a7f3d0;
-    }
-
-    .btn-danger {
-      background: var(--danger-soft);
-      color: var(--danger);
-    }
-
-    .btn-sm {
-      padding: 8px 10px;
-      font-size: 12px;
-      border-radius: 10px;
-    }
-
-    .hint {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 6px;
-      line-height: 1.4;
-    }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 10px;
-    }
-
-    .full {
-      grid-column: 1 / -1;
-    }
-
-    label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-
-    .filters {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 6px;
-      margin-bottom: 10px;
-    }
-
-    .chip {
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--muted);
-      border-radius: 999px;
-      padding: 7px 12px;
-      font-size: 12px;
-      font-weight: 600;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-
-    .chip.active {
-      background: var(--green-main);
-      color: #fff;
-      border-color: var(--green-main);
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-left: 5px solid var(--green-main);
-      border-radius: var(--radius);
-      padding: 14px;
-      margin-bottom: 10px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
-    }
-
-    .card.due-soon {
-      border-left-color: var(--gold-bright);
-    }
-
-    .card.due-today {
-      border-left-color: var(--danger);
-    }
-
-    .card.completed {
-      border-left-color: #94a3b8;
-      opacity: 0.72;
-    }
-
-    .card-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-    }
-
-    .card-title {
-      font-size: 16px;
-      font-weight: 800;
-      margin: 0;
-    }
-
-    .badge {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 8px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-
-    .badge-wait {
-      background: var(--gold-soft);
-      color: var(--gold);
-    }
-
-    .badge-ready {
-      background: #dbeafe;
-      color: #1d4ed8;
-    }
-
-    .badge-done {
-      background: var(--green-soft);
-      color: var(--green-main);
-    }
-
-    .card-meta {
-      margin: 8px 0;
-      padding: 0;
-      list-style: none;
-      font-size: 13px;
-      color: #334155;
-      line-height: 1.55;
-    }
-
-    .alerts {
-      background: #f8fafc;
-      border: 1px dashed var(--border);
-      border-radius: 12px;
-      padding: 8px 10px;
-      font-size: 12px;
-      margin-bottom: 10px;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .alert-line {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .alert-warn {
-      color: var(--gold);
-      font-weight: 700;
-    }
-
-    .alert-danger {
-      color: var(--danger);
-      font-weight: 700;
-    }
-
-    .card-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .empty {
-      text-align: center;
-      padding: 36px 16px;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .toast {
-      position: fixed;
-      bottom: calc(20px + env(safe-area-inset-bottom));
-      left: 50%;
-      transform: translateX(-50%);
-      background: #0f172a;
-      color: #fff;
-      padding: 10px 16px;
-      border-radius: 999px;
-      font-size: 13px;
-      font-weight: 600;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s ease;
-      z-index: 50;
-      white-space: nowrap;
-    }
-
-    .toast.show {
-      opacity: 1;
-    }
-
-    .hidden {
-      display: none !important;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Kuyumcu Sipariş Takip</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sipariş Takip">
+<meta name="theme-color" content="#065f46">
+<style>
+:root{--gd:#064e3b;--gm:#065f46;--gs:#ecfdf5;--au:#d97706;--ab:#f59e0b;--as:#fef3c7;--bg:#f8fafc;--tx:#0f172a;--mu:#64748b;--bd:#e2e8f0;--rd:#dc2626;--rs:#fee2e2}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx);padding-bottom:80px}
+header{background:linear-gradient(135deg,var(--gd),var(--gm));color:#fff;padding:16px;position:sticky;top:0;z-index:20}
+.ht{display:flex;align-items:center;justify-content:space-between;gap:8px;max-width:680px;margin:0 auto}
+.br{display:flex;align-items:center;gap:10px}
+.bi{width:38px;height:38px;border-radius:12px;background:rgba(245,158,11,.2);border:1.5px solid var(--ab);display:flex;align-items:center;justify-content:center;font-size:20px}
+h1{margin:0;font-size:17px}
+.br p{margin:2px 0 0;font-size:11px;color:#a7f3d0}
+.ib{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.25);color:#fff;border-radius:10px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer}
+main{max-width:680px;margin:0 auto;padding:12px}
+.st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.sb{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:10px 6px;text-align:center}
+.sn{font-size:20px;font-weight:800;color:var(--gm)}.sn.w{color:var(--au)}.sn.d{color:var(--rd)}
+.sl{font-size:11px;color:var(--mu);font-weight:600}
+.pn{background:#fff;border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px}
+.pt{font-size:14px;font-weight:700;margin:0 0 8px;display:flex;align-items:center;justify-content:space-between;color:var(--gd)}
+.qr{display:flex;gap:8px}
+input{width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--bd);font-size:14px;background:#fff;color:var(--tx)}
+.btn{border:0;border-radius:12px;padding:11px 14px;font-size:14px;font-weight:700;cursor:pointer;white-space:nowrap}
+.bp{background:var(--gm);color:#fff}.bg{background:var(--as);color:var(--au);border:1px solid #fcd34d}
+.bs{background:var(--gs);color:var(--gd);border:1px solid #a7f3d0}.bd{background:var(--rs);color:var(--rd)}
+.sm{padding:8px 10px;font-size:12px;border-radius:10px}
+.hn{font-size:11px;color:var(--mu);margin-top:6px}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.fl{grid-column:1/-1}
+label{display:block;font-size:11px;font-weight:600;color:var(--mu);margin-bottom:3px}
+.fs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.ch{border:1px solid var(--bd);background:#fff;color:var(--mu);border-radius:999px;padding:7px 12px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer}
+.ch.on{background:var(--gm);color:#fff;border-color:var(--gm)}
+.cd{background:#fff;border:1px solid var(--bd);border-left:5px solid var(--gm);border-radius:16px;padding:14px;margin-bottom:10px}
+.cd.soon{border-left-color:var(--ab)}.cd.today{border-left-color:var(--rd)}.cd.done{border-left-color:#94a3b8;opacity:.72}
+.chd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ct{font-size:16px;font-weight:800;margin:0}
+.ba{font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px}
+.bw{background:var(--as);color:var(--au)}.brg{background:#dbeafe;color:#1d4ed8}.bdn{background:var(--gs);color:var(--gm)}
+.cm{margin:8px 0;padding:0;list-style:none;font-size:13px;line-height:1.55}
+.al{background:#f8fafc;border:1px dashed var(--bd);border-radius:12px;padding:8px 10px;font-size:12px;margin-bottom:10px}
+.ca{display:flex;flex-wrap:wrap;gap:6px}
+.em{text-align:center;padding:30px 12px;color:var(--mu);font-size:14px}
+.hid{display:none!important}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;transition:.2s;z-index:50}
+#toast.on{opacity:1}
+</style>
 </head>
 <body>
-
-  <header>
-    <div class="header-top">
-      <div class="brand">
-        <div class="brand-icon">💎</div>
-        <div>
-          <h1>Kuyumcu Sipariş Takip</h1>
-          <p>Ön kontrol & teslimat hatırlatıcı</p>
-        </div>
-      </div>
-      <div class="header-actions">
-        <button class="icon-btn" onclick="exportBackup()">Yedek Al</button>
-        <button class="icon-btn" onclick="document.getElementById('importFile').click()">Yükle</button>
-        <input id="importFile" type="file" accept=".json" class="hidden" onchange="importBackup(event)" />
-      </div>
-    </div>
-  </header>
-
-  <main>
-    <div class="stats">
-      <div class="stat-box">
-        <div class="stat-num" id="statActive">0</div>
-        <div class="stat-label">Aktif Sipariş</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num warn" id="statCheck">0</div>
-        <div class="stat-label">Ön Kontrol (2 Gün)</div>
-      </div>
-      <div class="stat-box">
-        <div class="stat-num danger" id="statToday">0</div>
-        <div class="stat-label">Bugün Teslim</div>
-      </div>
-    </div>
-
-    <section class="panel">
-      <div class="panel-title">
-        <span>⚡ Hızlı Sipariş Ekle</span>
-        <button class="btn btn-soft btn-sm" onclick="toggleManualForm()" id="toggleFormBtn">Detaylı Form</button>
-      </div>
-      <div class="quick-row">
-        <input id="quickInput" type="text" placeholder="Mehmet Bey - 10 adet gram altın - Pendik - 30 Aralık" />
-        <button class="btn btn-primary" onclick="parseAndAdd()">Ekle</button>
-      </div>
-      <div class="hint">
-        Tek satırda <b>Müşteri - Ürün - Tedarikçi - Teslim Tarihi</b> şeklinde yazıp <b>Ekle</b>'ye basabilirsin.
-      </div>
-
-      <div id="manualForm" class="form-grid hidden">
-        <div>
-          <label for="mCustomer">Müşteri Adı</label>
-          <input id="mCustomer" type="text" placeholder="Örn: Ahmet Bey" />
-        </div>
-        <div>
-          <label for="mSupplier">Tedarikçi</label>
-          <input id="mSupplier" type="text" placeholder="Örn: Kapalıçarşı" />
-        </div>
-        <div class="full">
-          <label for="mProduct">Ürün / Detay</label>
-          <input id="mProduct" type="text" placeholder="Örn: 22 ayar bilezik" />
-        </div>
-        <div>
-          <label for="mOrderDate">Sipariş Tarihi</label>
-          <input id="mOrderDate" type="date" />
-        </div>
-        <div>
-          <label for="mDeliveryDate">Teslim Tarihi</label>
-          <input id="mDeliveryDate" type="date" />
-        </div>
-        <div class="full">
-          <button class="btn btn-primary" style="width:100%" onclick="addManualOrder()">Siparişi Kaydet</button>
-        </div>
-      </div>
-    </section>
-
-    <div class="filters">
-      <button class="chip active" onclick="setFilter('all', this)">Tümü</button>
-      <button class="chip" onclick="setFilter('waiting', this)">Sipariş Bekliyor</button>
-      <button class="chip" onclick="setFilter('ready', this)">Ürün Geldi</button>
-      <button class="chip" onclick="setFilter('done', this)">Tamamlandı</button>
-    </div>
-
-    <div id="orderList"></div>
-  </main>
-
-  <div id="toast" class="toast"></div>
-
-  <script>
-    const STORAGE_KEY = "kuyumcu_siparis_v1";
-    let orders = [];
-    let currentFilter = "all";
-
-    const MONTHS_TR = {
-      ocak: 0, "şubat": 1, subat: 1, mart: 2, nisan: 3, "mayıs": 4, mayis: 4,
-      haziran: 5, temmuz: 6, "ağustos": 7, agustos: 7, "eylül": 8, eylul: 8,
-      ekim: 9, "kasım": 10, kasim: 10, "aralık": 11, aralik: 11
-    };
-
-    const MONTHS_LABEL = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
-
-    // iPhone Ana Ekran ikonu ve PWA manifestini dinamik oluştur
-    function setupPWA() {
-      const c = document.createElement("canvas");
-      c.width = 180; c.height = 180;
-      const ctx = c.getContext("2d");
-      const grad = ctx.createLinearGradient(0, 0, 180, 180);
-      grad.addColorStop(0, "#064e3b");
-      grad.addColorStop(1, "#065f46");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 180, 180);
-
-      // Altın elmas çizimi
-      ctx.strokeStyle = "#f59e0b";
-      ctx.fillStyle = "rgba(245, 158, 11, 0.22)";
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.moveTo(90, 34);
-      ctx.lineTo(142, 74);
-      ctx.lineTo(90, 146);
-      ctx.lineTo(38, 74);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(38, 74);
-      ctx.lineTo(142, 74);
-      ctx.stroke();
-
-      const iconUrl = c.toDataURL("image/png");
-      document.getElementById("apple-icon").href = iconUrl;
-
-      const manifest = {
-        name: "Kuyumcu Sipariş Takip",
-        short_name: "Sipariş Takip",
-        start_url: "./",
-        display: "standalone",
-        background_color: "#064e3b",
-        theme_color: "#065f46",
-        icons: [{ src: iconUrl, sizes: "180x180", type: "image/png" }]
-      };
-      const blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
-      document.getElementById("pwa-manifest").href = URL.createObjectURL(blob);
-    }
-
-    function todayISO() {
-      const d = new Date();
-      return toISO(d);
-    }
-
-    function toISO(d) {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
-    }
-
-    function formatTR(iso) {
-      if (!iso) return "-";
-      const [y, m, d] = iso.split("-").map(Number);
-      return `${d} ${MONTHS_LABEL[m - 1]}`;
-    }
-
-    function subtractDays(iso, days) {
-      const [y, m, d] = iso.split("-").map(Number);
-      const dt = new Date(y, m - 1, d);
-      dt.setDate(dt.getDate() - days);
-      return toISO(dt);
-    }
-
-    function diffFromToday(iso) {
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-      const [y, m, d] = iso.split("-").map(Number);
-      const target = new Date(y, m - 1, d);
-      return Math.round((target - today) / 86400000);
-    }
-
-    function parseTurkishDate(text) {
-      const clean = text.toLowerCase().replace("teslim", "").trim();
-      const match = clean.match(/(\d{1,2})\s+([a-zçğıöşü]+)/);
-      if (match) {
-        const day = parseInt(match[1], 10);
-        const month = MONTHS_TR[match[2]];
-        if (month !== undefined) {
-          const now = new Date();
-          let year = now.getFullYear();
-          const candidate = new Date(year, month, day);
-          if (candidate < new Date(now.getFullYear(), now.getMonth(), now.getDate() - 30)) {
-            year += 1;
-          }
-          return toISO(new Date(year, month, day));
-        }
-      }
-      const isoMatch = clean.match(/(\d{4})-(\d{2})-(\d{2})/);
-      if (isoMatch) return isoMatch[0];
-      const dotMatch = clean.match(/(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?/);
-      if (dotMatch) {
-        const day = parseInt(dotMatch[1], 10);
-        const month = parseInt(dotMatch[2], 10) - 1;
-        const year = dotMatch[3] ? parseInt(dotMatch[3], 10) : new Date().getFullYear();
-        return toISO(new Date(year, month, day));
-      }
-      const fallback = new Date();
-      fallback.setDate(fallback.getDate() + 3);
-      return toISO(fallback);
-    }
-
-    function loadOrders() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        orders = raw ? JSON.parse(raw) : [];
-      } catch {
-        orders = [];
-      }
-    }
-
-    function saveOrders() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
-      render();
-    }
-
-    function showToast(msg) {
-      const t = document.getElementById("toast");
-      t.textContent = msg;
-      t.classList.add("show");
-      setTimeout(() => t.classList.remove("show"), 2200);
-    }
-
-    function toggleManualForm() {
-      const form = document.getElementById("manualForm");
-      const btn = document.getElementById("toggleFormBtn");
-      form.classList.toggle("hidden");
-      btn.textContent = form.classList.contains("hidden") ? "Detaylı Form" : "Gizle";
-    }
-
-    function parseAndAdd() {
-      const val = document.getElementById("quickInput").value.trim();
-      if (!val) return showToast("Önce sipariş bilgisini yaz");
-      const parts = val.split("-").map(s => s.trim()).filter(Boolean);
-      const customer = parts[0] || "Müşteri";
-      const product = parts[1] || "Ürün belirtilmedi";
-      const supplier = parts[2] || "Belirtilmedi";
-      const deliveryDate = parts[3] ? parseTurkishDate(parts[3]) : parseTurkishDate(val);
-
-      orders.unshift({
-        id: Date.now().toString(),
-        customer,
-        product,
-        supplier,
-        orderDate: todayISO(),
-        deliveryDate,
-        status: "waiting"
-      });
-
-      document.getElementById("quickInput").value = "";
-      saveOrders();
-      showToast("Sipariş kaydedildi ✓");
-    }
-
-    function addManualOrder() {
-      const customer = document.getElementById("mCustomer").value.trim();
-      const product = document.getElementById("mProduct").value.trim();
-      const supplier = document.getElementById("mSupplier").value.trim() || "Belirtilmedi";
-      const orderDate = document.getElementById("mOrderDate").value || todayISO();
-      const deliveryDate = document.getElementById("mDeliveryDate").value;
-
-      if (!customer || !product || !deliveryDate) {
-        return showToast("Müşteri, ürün ve teslim tarihi gerekli");
-      }
-
-      orders.unshift({
-        id: Date.now().toString(),
-        customer,
-        product,
-        supplier,
-        orderDate,
-        deliveryDate,
-        status: "waiting"
-      });
-
-      document.getElementById("mCustomer").value = "";
-      document.getElementById("mProduct").value = "";
-      document.getElementById("mSupplier").value = "";
-      toggleManualForm();
-      saveOrders();
-      showToast("Sipariş kaydedildi ✓");
-    }
-
-    function setStatus(id, status) {
-      const item = orders.find(o => o.id === id);
-      if (!item) return;
-      item.status = status;
-      saveOrders();
-      const msg = status === "ready" ? "Ürün geldi / kontrolde" : status === "done" ? "Teslim edildi ✓" : "Bekliyor durumuna alındı";
-      showToast(msg);
-    }
-
-    function deleteOrder(id) {
-      if (!confirm("Bu siparişi silmek istediğine emin misin?")) return;
-      orders = orders.filter(o => o.id !== id);
-      saveOrders();
-      showToast("Sipariş silindi");
-    }
-
-    function setFilter(f, el) {
-      currentFilter = f;
-      document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
-      el.classList.add("active");
-      render();
-    }
-
-    function downloadICS(id) {
-      const o = orders.find(x => x.id === id);
-      if (!o) return;
-      const checkISO = subtractDays(o.deliveryDate, 2).replace(/-/g, "");
-      const delivISO = o.deliveryDate.replace(/-/g, "");
-      const uid1 = `${o.id}-check@kuyumcu`;
-      const uid2 = `${o.id}-deliv@kuyumcu`;
-
-      const ics = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//Kuyumcu Siparis Takip//TR",
-        "BEGIN:VEVENT",
-        `UID:${uid1}`,
-        `DTSTART;VALUE=DATE:${checkISO}`,
-        `SUMMARY:Ön Kontrol: ${o.customer} - ${o.pr
+<header>
+<div class="ht">
+<div class="br"><div class="bi">💎</div><div><h1>Kuyumcu Sipariş Takip</h1><p>Ön kontrol & teslimat hatırlatıcı</p></div></div>
+<div style="display:flex;gap:6px">
+<button type="button" class="ib" id="btnExp">Yedek Al</button>
+<button type="button" class="ib" id="btnImp">Yükle</button>
+<input id="impFile" type="file" accept=".json" class="hid">
+</div>
+</div>
+</header>
+<main>
+<div class="st">
+<div class="sb"><div class="sn" id="sA">0</div><div class="sl">Aktif Sipariş</div></div>
+<div class="sb"><div class="sn w" id="sC">0</div><div class="sl">Ön Kontrol (2 Gün)</div></div>
+<div class="sb"><div class="sn d" id="sT">0</div><div class="sl">Bugün Teslim</div></div>
+</div>
+<section class="pn">
+<div class="pt"><span>⚡ Hızlı Sipariş Ekle</span><button type="button" class="btn bs sm" id="btnForm">Detaylı Form</button></div>
+<div class="qr"><input id="qIn" type="text" placeholder="Mehmet Bey - 10 gram altın - Pendik - 30 Aralık"><button type="button" class="btn bp" id="btnAdd">Ekle</button></div>
+<div class="hn">Tek satırda <b>Müşteri - Ürün - Tedarikçi - Teslim Tarihi</b> yazıp Ekle'ye bas.</div>
+<div id="mForm" class="fg hid">
+<div><label>Müşteri Adı</label><input id="mC" type="text" placeholder="Ahmet Bey"></div>
+<div><label>Tedarikçi</label><input id="mS" type="text" placeholder="Kapalıçarşı"></div>
+<div class="fl"><label>Ürün / Detay</label><input id="mP" type="text" placeholder="22 ayar bilezik"></div>
+<div><label>Sipariş Tarihi</label><input id="mO" type="date"></div>
+<div><label>Teslim Tarihi</label><input id="mD" type="date"></div>
+<div class="fl"><button type="button" class="btn bp" style="width:100%" id="btnSaveM">Siparişi Kaydet</button></div>
+</div>
+</section>
+<div class="fs" id="fBar">
+<button type="button" class="ch on" data-f="all">Tümü</button>
+<button type="button" class="ch" data-f="waiting">Sipariş Bekliyor</button>
+<button type="button" class="ch" data-f="ready">Ürün Geldi</button>
+<button type="button" class="ch" data-f="done">Tamamlandı</button>
+</div>
+<div id="list"></div>
+</main>
+<div id="toast"></div>
+<script>
+(function(){
+var KEY="kuyumcu_siparis_v1",orders=[],flt="all";
+var MTR={ocak:0,"şubat":1,subat:1,mart:2,nisan:3,"mayıs":4,mayis:4,haziran:5,temmuz:6,"ağustos":7,agustos:7,"eylül":8,eylul:8,ekim:9,"kasım":10,kasim:10,"aralık":11,aralik:11};
+var ML=["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+function $(id){return document.getElementById(id)}
+function toISO(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function today(){return toISO(new Date())}
+function fmt(iso){if(!iso)return"-";var p=iso.split("-").map(Number);return p[2]+" "+ML[p[1]-1]}
+function subDays(iso,n){var p=iso.split("-").map(Number),d=new Date(p[0],p[1]-1,p[2]);d.setDate(d.getDate()-n);return toISO(d)}
+function diffToday(iso){var n=new Date(),t=new Date(n.getFullYear(),n.getMonth(),n.getDate()),p=iso.split("-").map(Number);return Math.round((new Date(p[0],p[1]-1,p[2])-t)/864e5)}
+function parseDate(s){
+ var c=String(s||"").toLowerCase().replace("teslim","").trim();
+ var m=c.match(/(\d{1,2})\s+([a-zçğıöşü]+)/);
+ if(m&&MTR[m[2]]!==undefined){var y=new Date().getFullYear(),dt=new Date(y,MTR[m[2]],+m[1]);if(dt<new Date(y,new Date().getMonth(),new Date().getDate()-30))dt.setFullYear(y+1);return toISO(dt)}
+ var d=new Date();d.setDate(d.getDate()+3);return toISO(d);
+}
+function toast(m){var t=$("toast");t.textContent=m;t.classList.add("on");setTimeout(function(){t.classList.remove("on")},2000)}
+function load(){try{var r=localStorage.getItem(KEY);orders=r?JSON.parse(r):[]}catch(e){orders=[]}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(orders))}catch(e){}render()}
+function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function render(){
+ var act=orders.filter(function(o){return o.status!=="done"});
+ $("sA").textContent=act.length;
+ $("sC").textContent=act.filter(function(o){var d=diffToday(o.deliveryDate);return d>0&&d<=2}).length;
+ $("sT").textContent=act.filter(function(o){return diffToday(o.deliveryDate)<=0}).length;
+ var arr=orders.filter(function(o){return flt==="all"?true:o.status===flt});
+ if(!arr.length){$("list").innerHTML='<div class="em">Kayıtlı sipariş yok. Yukarıdan hızlıca ekleyebilirsin.</div>';return}
+ $("list").innerHTML=arr.map(function(o){
+  var df=diffToday(o.deliveryDate),ck=subDays(o.deliveryDate,2);
+  var cls="cd"+(o.status==="done"?" done":df<=0?" today":df<=2?" soon":"");
+  var ba=o.status==="done"?'<span class="ba bdn">Tamamlandı</span>':o.status==="ready"?'<span class="ba brg">Ürün Geldi</span>':'<span class="ba bw">Sipariş Bekliyor</span>';
+  var rm=o.status==="done"?"Teslim edildi":df<0?Math.abs(df)+" gün gecikti":df===0?"Bugün teslim":df+" gün kaldı";
+  return '<article class="'+cls+'">'
+   +'<div class="chd"><h3 class="ct">'+esc(o.customer)+'</h3>'+ba+'</div>'
+   +'<ul class="cm"><li><b>Ürün:</b> '+esc(o.product)+'</li><li><b>Tedarikçi:</b> '+esc(o.supplier)+'</li><li><b>Sipariş:</b> '+fmt(o.orderDate)+' | <b>Teslim:</b> '+fmt(o.deliveryDate)+' ('+rm+')</li></ul>'
+   +'<div class="al">🔔 '+fmt(ck)+' Ön kontrol &nbsp;•&nbsp; ⏰ '+fmt(o.deliveryDate)+' Teslimat</div>'
+   +'<div class="ca">'
+   +'<button type="button" class="btn bg sm" data-ics="'+o.id+'">📅 Takvim</button>'
+   +(o.status==="waiting"?'<button type="button" class="btn bs sm" data-st="ready" data-id="'+o.id+'">Ürün Geldi</button>':'')
+   +(o.status!=="done"?'<button type="button" class="btn bp sm" data-st="done" data-id="'+o.id+'">Teslim Edildi</button>':'<button type="button" class="btn bs sm" data-st="waiting" data-id="'+o.id+'">Geri Al</button>')
+   +'<button type="button" class="btn bd sm" data-del="'+o.id+'">Sil</button>'
+   +'</div></article>';
+ }).join("");
+}
+function ics(id){
+ var o=orders.find(function(x){return x.id===id});if(!o)return;
+ var c=subDays(o.deliveryDate,2).replace(/-/g,""),d=o.deliveryDate.replace(/-/g,"");
+ var txt=["BEGIN:VCALENDAR","VERSION:2.0","BEGIN:VEVENT","DTSTART;VALUE=DATE:"+c,"SUMMARY:Ön Kontrol: "+o.customer+" - "+o.product,"END:VEVENT","BEGIN:VEVENT","DTSTART;VALUE=DATE:"+d,"SUMMARY:TESLİMAT: "+o.customer+" - "+o.product,"END:VEVENT","END:VCALENDAR"].join("\r\n");
+ var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:"text/calendar;charset=utf-8"}));a.download="siparis.ics";a.click();toast("Takvim dosyası indirildi");
+}
+$("btnForm").onclick=function(){var f=$("mForm");f.classList.toggle("hid");this.textContent=f.classList.contains("hid")?"Detaylı Form":"Gizle"};
+$("btnAdd").onclick=function(){
+ var v=$("qIn").value.trim();if(!v)return toast("Önce sipariş yaz");
+ var p=v.split("-").map(function(x){return x.trim()}).filter(Boolean);
+ orders.unshift({id:String(Date.now()),customer:p[0]||"Müşteri",product:p[1]||"Belirtilmedi",supplier:p[2]||"Belirtilmedi",orderDate:today(),deliveryDate:parseDate(p[3]||v),status:"waiting"});
+ $("qIn").value="";save();toast("Sipariş eklendi");
+};
+$("btnSaveM").onclick=function(){
+ var c=$("mC").value.trim(),p=$("mP").value.trim(),d=$("mD").value;
+ if(!c||!p||!d)return toast("Müşteri, ürün ve teslim tarihi gir");
+ orders.unshift({id:String(Date.now()),customer:c,product:p,supplier:$("mS").value.trim()||"Belirtilmedi",orderDate:$("mO").value||today(),deliveryDate:d,status:"waiting"});
+ $("mC").value=$("mP").value=$("mS").value="";$("mForm").classList.add("hid");$("btnForm").textContent="Detaylı Form";save();toast("Sipariş eklendi");
+};
+$("fBar").onclick=function(e){
+ var b=e.target.closest("button[data-f]");if(!b)return;
+ flt=b.getAttribute("data-f");
+ Array.prototype.forEach.call($("fBar").children,function(x){x.classList.remove("on")});
+ b.classList.add("on");render();
+};
+$("list").onclick=function(e){
+ var b=e.target.closest("button");if(!b)return;
+ if(b.hasAttribute("data-ics"))return ics(b.getAttribute("data-ics"));
+ if(b.hasAttribute("data-del")){if(confirm("Silinsin mi?")){orders=orders.filter(function(x){return x.id!==b.getAttribute("data-del")});save();toast("Silindi")}return}
+ if(b.hasAttribute("data-st")){var it=orders.find(function(x){return x.id===b.getAttribute("data-id")});if(it){it.status=b.getAttribute("data-st");save();toast("Güncellendi")}}
+};
+$("btnExp").onclick=function(){var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(orders)],{type:"application/json"}));a.download="siparis-yedek.json";a.click();toast("Yedek indirildi")};
+$("btnImp").onclick=function(){$("impFile").click()};
+$("impFile").onchange=function(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{orders=JSON.parse(r.result);save();toast("Yedek yüklendi")}catch(x){toast("Hatalı dosya")}};r.readAsText(f)};
+$("mO").value=today();load();render();
+})();
+</script>
+</body>
+</html>
