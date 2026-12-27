@@ -301,4 +301,570 @@
                 </button>
                 <label class="w-full py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition">
                     <i class="fa-solid fa-upload"></i> Yedek Yükle (JSON)
-                    <input type="file" accept="application/json" onchange="import
+                    <input type="file" accept="application/json" onchange="importBackup(event)" class="hidden">
+                </label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Silme Onay Modal (confirm() yerine) -->
+    <div id="deleteModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-xs rounded-3xl shadow-2xl p-5 text-center space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-xl">
+                <i class="fa-regular fa-trash-can"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-slate-900">Siparişi Sil?</h3>
+                <p id="deleteModalText" class="text-xs text-slate-500 mt-1">Bu kayıt kalıcı olarak silinecek.</p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="closeDeleteModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">Vazgeç</button>
+                <button id="confirmDeleteBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold">Sil</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Bildirim -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/90 text-white text-xs font-semibold shadow-lg backdrop-blur-sm transition"></div>
+
+    <script>
+        const STORAGE_KEY = 'kuyumcu_siparisler_v1';
+        let orders = [];
+        let currentFilter = 'all';
+        let pendingDeleteId = null;
+
+        // Türkçe ay isimleri (hızlı giriş ayrıştırıcı ve tarih gösterimi için)
+        const TR_MONTHS = {
+            'ocak': 0, 'şubat': 1, 'subat': 1, 'mart': 2, 'nisan': 3, 'mayıs': 4, 'mayis': 4,
+            'haziran': 5, 'temmuz': 6, 'ağustos': 7, 'agustos': 7, 'eylül': 8, 'eylul': 8,
+            'ekim': 9, 'kasım': 10, 'kasim': 10, 'aralık': 11, 'aralik': 11
+        };
+        const MONTH_NAMES = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+
+        // Yardımcı: YYYY-MM-DD formatına çevir
+        function toISODate(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        // Bugünün tarihi (saat 00:00:00)
+        function getToday() {
+            const now = new Date();
+            return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        }
+
+        // ISO tarih string'inden Date objesi oluştur
+        function parseISODate(str) {
+            if (!str) return null;
+            const [y, m, d] = str.split('-').map(Number);
+            return new Date(y, m - 1, d);
+        }
+
+        // Tarih formatlama: "30 Aralık"
+        function formatShortTR(isoStr) {
+            const d = parseISODate(isoStr);
+            if (!d) return '-';
+            return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
+        }
+
+        // Ön kontrol tarihi hesapla (Teslimden 2 gün önce)
+        function getPreCheckISO(deliveryISO) {
+            const d = parseISODate(deliveryISO);
+            if (!d) return null;
+            d.setDate(d.getDate() - 2);
+            return toISODate(d);
+        }
+
+        // İki tarih arası gün farkı (target - today)
+        function diffDaysFromToday(isoStr) {
+            const target = parseISODate(isoStr);
+            const today = getToday();
+            if (!target) return 999;
+            return Math.round((target - today) / (1000 * 60 * 60 * 24));
+        }
+
+        // Başlangıç verilerini yükle
+        function initData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    orders = JSON.parse(raw);
+                } else {
+                    // İlk açılış için 2 gerçekçi örnek kayıt
+                    const today = getToday();
+                    const in3Days = new Date(today);
+                    in3Days.setDate(today.getDate() + 3);
+                    const in2Days = new Date(today);
+                    in2Days.setDate(today.getDate() + 2);
+
+                    orders = [
+                        {
+                            id: 'ornek-1',
+                            customerName: 'Ahmet Bey',
+                            phone: '05321234567',
+                            product: '22 ayar bilezik',
+                            supplier: 'Kapalıçarşı',
+                            orderDate: toISODate(today),
+                            deliveryDate: toISODate(in3Days),
+                            status: 'pending',
+                            note: 'Örnek kayıt - İsterseniz düzenleyebilir veya silebilirsiniz.'
+                        },
+                        {
+                            id: 'ornek-2',
+                            customerName: 'Mehmet Bey',
+                            phone: '05559876543',
+                            product: '10 adet gram altın',
+                            supplier: 'Pendik toptancı',
+                            orderDate: toISODate(today),
+                            deliveryDate: toISODate(in2Days),
+                            status: 'pending',
+                            note: '2 gün kala ön kontrol uyarısı aktif.'
+                        }
+                    ];
+                    saveToStorage();
+                }
+            } catch (e) {
+                console.error('Veri yükleme hatası:', e);
+                orders = [];
+            }
+            setFilter('all');
+        }
+
+        function saveToStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+        }
+
+        // Toast mesajı göster
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2400);
+        }
+
+        // Filtre değiştir
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-tab').forEach(btn => {
+                const isActive = btn.dataset.filter === filter;
+                if (isActive) {
+                    btn.className = 'filter-tab whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-semibold transition bg-emerald-800 text-white shadow-sm';
+                } else {
+                    btn.className = 'filter-tab whitespace-nowrap px-3.5 py-2 rounded-xl text-xs font-semibold transition bg-white text-slate-600 border border-slate-200 hover:border-emerald-300';
+                }
+            });
+            renderOrders();
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            renderOrders();
+        }
+
+        // Sipariş için akıllı rozet / uyarı durumu
+        function getOrderAlertInfo(order) {
+            if (order.status === 'completed') {
+                return { label: 'Tamamlandı', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', isAlert: false, isPreCheck: false, isTodayOrLate: false };
+            }
+            if (order.status === 'arrived') {
+                return { label: 'Ürün Geldi - Kontrol', cls: 'bg-sky-100 text-sky-800 border-sky-200', isAlert: false, isPreCheck: false, isTodayOrLate: false };
+            }
+            const daysLeft = diffDaysFromToday(order.deliveryDate);
+            if (daysLeft < 0) {
+                return { label: `Gecikti (${Math.abs(daysLeft)} gün)`, cls: 'bg-rose-100 text-rose-800 border-rose-200', isAlert: true, isPreCheck: false, isTodayOrLate: true };
+            }
+            if (daysLeft === 0) {
+                return { label: 'Bugün Teslim!', cls: 'bg-rose-100 text-rose-800 border-rose-300 animate-pulse', isAlert: true, isPreCheck: false, isTodayOrLate: true };
+            }
+            if (daysLeft <= 2) {
+                return { label: daysLeft === 2 ? 'Ön Kontrol Zamanı' : 'Yarın Teslim!', cls: 'bg-amber-100 text-amber-800 border-amber-300', isAlert: true, isPreCheck: true, isTodayOrLate: false };
+            }
+            return { label: 'Sipariş Bekliyor', cls: 'bg-slate-100 text-slate-700 border-slate-200', isAlert: false, isPreCheck: false, isTodayOrLate: false };
+        }
+
+        // Siparişleri ve istatistikleri çiz
+        function renderOrders() {
+            const search = document.getElementById('searchInput').value.trim().toLocaleLowerCase('tr-TR');
+            document.getElementById('clearSearchBtn').classList.toggle('hidden', !search);
+
+            // İstatistikleri hesapla
+            let countPending = 0, countPreCheck = 0, countTodayLate = 0, countCompleted = 0;
+            orders.forEach(o => {
+                const info = getOrderAlertInfo(o);
+                if (o.status === 'completed') countCompleted++;
+                if (o.status === 'pending') countPending++;
+                if (info.isPreCheck) countPreCheck++;
+                if (info.isTodayOrLate) countTodayLate++;
+            });
+
+            document.getElementById('stat-pending').textContent = countPending;
+            document.getElementById('stat-precheck').textContent = countPreCheck;
+            document.getElementById('stat-today').textContent = countTodayLate;
+            document.getElementById('stat-completed').textContent = countCompleted;
+            document.getElementById('navAlertDot').classList.toggle('hidden', (countPreCheck + countTodayLate) === 0);
+
+            // Filtrele ve sırala
+            const filtered = orders.filter(o => {
+                const info = getOrderAlertInfo(o);
+                if (currentFilter === 'pending' && o.status !== 'pending') return false;
+                if (currentFilter === 'arrived' && o.status !== 'arrived') return false;
+                if (currentFilter === 'completed' && o.status !== 'completed') return false;
+                if (currentFilter === 'alerts' && !info.isAlert) return false;
+
+                if (search) {
+                    const hay = `${o.customerName} ${o.product} ${o.supplier || ''} ${o.note || ''}`.toLocaleLowerCase('tr-TR');
+                    if (!hay.includes(search)) return false;
+                }
+                return true;
+            }).sort((a, b) => {
+                // Tamamlananlar en sona, diğerleri teslim tarihine göre yakın olan üstte
+                if (a.status === 'completed' && b.status !== 'completed') return 1;
+                if (a.status !== 'completed' && b.status === 'completed') return -1;
+                return (a.deliveryDate || '').localeCompare(b.deliveryDate || '');
+            });
+
+            const container = document.getElementById('ordersList');
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 px-4 rounded-3xl bg-white border border-dashed border-slate-300">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3 text-xl">
+                            <i class="fa-regular fa-folder-open"></i>
+                        </div>
+                        <p class="text-sm font-semibold text-slate-700">Bu filtrede sipariş bulunamadı</p>
+                        <p class="text-xs text-slate-400 mt-1">Alttaki "+" butonuyla yeni sipariş ekleyebilirsiniz.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map(order => {
+                const info = getOrderAlertInfo(order);
+                const preCheckISO = getPreCheckISO(order.deliveryDate);
+                const cleanPhone = (order.phone || '').replace(/[^\d+]/g, '');
+                const waPhone = cleanPhone.startsWith('0') ? '90' + cleanPhone.slice(1) : (cleanPhone.startsWith('90') ? cleanPhone : '90' + cleanPhone);
+                const waText = encodeURIComponent(`Merhaba ${order.customerName}, ${order.product} siparişinizle ilgili bilgi vermek için ulaşıyoruz.`);
+
+                // Sonraki durum butonu
+                let nextBtn = '';
+                if (order.status === 'pending') {
+                    nextBtn = `<button onclick="changeStatus('${order.id}', 'arrived')" class="flex-1 py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition">
+                        <i class="fa-solid fa-box-open"></i> Ürün Geldi / Kontrol
+                    </button>`;
+                } else if (order.status === 'arrived') {
+                    nextBtn = `<button onclick="changeStatus('${order.id}', 'completed')" class="flex-1 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition">
+                        <i class="fa-solid fa-check"></i> Teslim Edildi
+                    </button>`;
+                } else {
+                    nextBtn = `<button onclick="changeStatus('${order.id}', 'pending')" class="flex-1 py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-95 transition">
+                        <i class="fa-solid fa-rotate-left"></i> Geri Al
+                    </button>`;
+                }
+
+                return `
+                <article class="bg-white rounded-2xl border ${info.isTodayOrLate ? 'border-rose-200' : (info.isPreCheck ? 'border-amber-200' : 'border-slate-200/90')} shadow-sm p-4 space-y-3 transition">
+                    <!-- Üst Satır: Müşteri + Durum Rozeti -->
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900 leading-tight">${escapeHtml(order.customerName)}</h3>
+                            <p class="text-xs font-semibold text-emerald-800 mt-0.5">${escapeHtml(order.product)}</p>
+                        </div>
+                        <span class="whitespace-nowrap px-2.5 py-1 rounded-full text-[11px] font-bold border ${info.cls}">
+                            ${info.label}
+                        </span>
+                    </div>
+
+                    <!-- Detaylar -->
+                    <div class="grid grid-cols-2 gap-2 text-xs text-slate-600 bg-slate-50 rounded-xl p-2.5">
+                        <div class="flex items-center gap-1.5">
+                            <i class="fa-solid fa-store text-amber-600 w-3.5 text-center"></i>
+                            <span class="truncate font-medium">${escapeHtml(order.supplier || 'Belirtilmedi')}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <i class="fa-regular fa-calendar text-slate-400 w-3.5 text-center"></i>
+                            <span>Sipariş: ${formatShortTR(order.orderDate)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-amber-800 font-medium">
+                            <i class="fa-regular fa-bell text-amber-600 w-3.5 text-center"></i>
+                            <span>Ön Kontrol: ${formatShortTR(preCheckISO)}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 text-emerald-900 font-semibold">
+                            <i class="fa-solid fa-bell text-emerald-700 w-3.5 text-center"></i>
+                            <span>Teslim: ${formatShortTR(order.deliveryDate)}</span>
+                        </div>
+                    </div>
+
+                    ${order.note ? `<p class="text-xs text-slate-500 italic bg-amber-50/40 px-2.5 py-1.5 rounded-lg border border-amber-100/70"><i class="fa-regular fa-note-sticky mr-1 text-amber-600"></i>${escapeHtml(order.note)}</p>` : ''}
+
+                    <!-- Telefon Aksiyonları (Varsa) -->
+                    ${cleanPhone ? `
+                    <div class="flex gap-2">
+                        <a href="tel:${cleanPhone}" class="flex-1 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-phone text-emerald-700"></i> Ara
+                        </a>
+                        <a href="https://wa.me/${waPhone}?text=${waText}" target="_blank" class="flex-1 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold flex items-center justify-center gap-1.5 border border-emerald-200">
+                            <i class="fa-brands fa-whatsapp text-emerald-600 text-sm"></i> WhatsApp
+                        </a>
+                    </div>
+                    ` : ''}
+
+                    <!-- Ana İşlem Çubuğu -->
+                    <div class="flex items-center gap-2 pt-1 border-t border-slate-100">
+                        ${nextBtn}
+                        <button onclick="downloadICS('${order.id}')" class="p-2 px-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold active:scale-95 transition" title="iPhone Takvimine Ekle (.ics)">
+                            <i class="fa-regular fa-calendar-plus"></i>
+                        </button>
+                        <button onclick="editOrder('${order.id}')" class="p-2 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs active:scale-95 transition" title="Düzenle">
+                            <i class="fa-regular fa-pen-to-square"></i>
+                        </button>
+                        <button onclick="askDelete('${order.id}')" class="p-2 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs active:scale-95 transition" title="Sil">
+                            <i class="fa-regular fa-trash-can"></i>
+                        </button>
+                    </div>
+                </article>`;
+            }).join('');
+        }
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            })[m]);
+        }
+
+        // Durum değiştir
+        function changeStatus(id, newStatus) {
+            const idx = orders.findIndex(o => o.id === id);
+            if (idx === -1) return;
+            orders[idx].status = newStatus;
+            saveToStorage();
+            renderOrders();
+            const labels = { pending: 'Bekliyor olarak işaretlendi', arrived: 'Ürün geldi / Kontrol aşamasına alındı', completed: 'Teslim edildi olarak tamamlandı!' };
+            showToast(labels[newStatus] || 'Güncellendi');
+        }
+
+        // Modal aç/kapa
+        function openOrderModal(isEdit = false) {
+            document.getElementById('orderModal').classList.remove('hidden');
+            if (!isEdit) {
+                document.getElementById('modalTitle').textContent = 'Yeni Sipariş Kaydı';
+                document.getElementById('orderForm').reset();
+                document.getElementById('orderId').value = '';
+                document.getElementById('quickParseInput').value = '';
+                const today = getToday();
+                document.getElementById('orderDate').value = toISODate(today);
+                const defDelivery = new Date(today);
+                defDelivery.setDate(today.getDate() + 3);
+                document.getElementById('deliveryDate').value = toISODate(defDelivery);
+            }
+        }
+
+        function closeOrderModal() {
+            document.getElementById('orderModal').classList.add('hidden');
+        }
+
+        function editOrder(id) {
+            const o = orders.find(x => x.id === id);
+            if (!o) return;
+            document.getElementById('modalTitle').textContent = 'Siparişi Düzenle';
+            document.getElementById('orderId').value = o.id;
+            document.getElementById('customerName').value = o.customerName || '';
+            document.getElementById('customerPhone').value = o.phone || '';
+            document.getElementById('productName').value = o.product || '';
+            document.getElementById('supplierName').value = o.supplier || '';
+            document.getElementById('orderDate').value = o.orderDate || toISODate(getToday());
+            document.getElementById('deliveryDate').value = o.deliveryDate || '';
+            document.getElementById('orderStatus').value = o.status || 'pending';
+            document.getElementById('orderNote').value = o.note || '';
+            openOrderModal(true);
+        }
+
+        // Hızlı Giriş (Tek Satır) Ayrıştırıcı
+        function parseQuickInput() {
+            const text = document.getElementById('quickParseInput').value.trim();
+            if (!text) {
+                showToast('Önce tek satır sipariş metnini yazın');
+                return;
+            }
+            const parts = text.split(/\s*[-–—]\s*/).map(p => p.trim()).filter(Boolean);
+            if (parts.length >= 1) document.getElementById('customerName').value = parts[0];
+            if (parts.length >= 2) document.getElementById('productName').value = parts[1];
+            if (parts.length >= 3) document.getElementById('supplierName').value = parts[2];
+
+            // Tarih yakala (Örn: "30 Aralık teslim", "5 Ocak")
+            const datePart = parts.find(p => /(ocak|şubat|subat|mart|nisan|mayıs|mayis|haziran|temmuz|ağustos|agustos|eylül|eylul|ekim|kasım|kasim|aralık|aralik)/i.test(p));
+            if (datePart) {
+                const match = datePart.match(/(\d{1,2})\s*(ocak|şubat|subat|mart|nisan|mayıs|mayis|haziran|temmuz|ağustos|agustos|eylül|eylul|ekim|kasım|kasim|aralık|aralik)/i);
+                if (match) {
+                    const day = parseInt(match[1], 10);
+                    const monthKey = match[2].toLocaleLowerCase('tr-TR');
+                    const month = TR_MONTHS[monthKey];
+                    const today = getToday();
+                    let year = today.getFullYear();
+                    const candidate = new Date(year, month, day);
+                    if (candidate < today) candidate.setFullYear(year + 1);
+                    document.getElementById('deliveryDate').value = toISODate(candidate);
+                }
+            }
+            showToast('Bilgiler forma aktarıldı, kontrol edip kaydedin');
+        }
+
+        // Sipariş Kaydet
+        function saveOrder(e) {
+            e.preventDefault();
+            const id = document.getElementById('orderId').value;
+            const data = {
+                id: id || ('sip-' + Date.now()),
+                customerName: document.getElementById('customerName').value.trim(),
+                phone: document.getElementById('customerPhone').value.trim(),
+                product: document.getElementById('productName').value.trim(),
+                supplier: document.getElementById('supplierName').value.trim(),
+                orderDate: document.getElementById('orderDate').value || toISODate(getToday()),
+                deliveryDate: document.getElementById('deliveryDate').value,
+                status: document.getElementById('orderStatus').value,
+                note: document.getElementById('orderNote').value.trim()
+            };
+
+            if (id) {
+                const idx = orders.findIndex(o => o.id === id);
+                if (idx !== -1) orders[idx] = data;
+                showToast('Sipariş güncellendi');
+            } else {
+                orders.unshift(data);
+                showToast('Yeni sipariş eklendi');
+            }
+
+            saveToStorage();
+            closeOrderModal();
+            renderOrders();
+        }
+
+        // Silme işlemleri
+        function askDelete(id) {
+            const o = orders.find(x => x.id === id);
+            if (!o) return;
+            pendingDeleteId = id;
+            document.getElementById('deleteModalText').textContent = `"${o.customerName} - ${o.product}" kaydı silinecek.`;
+            document.getElementById('deleteModal').classList.remove('hidden');
+            document.getElementById('confirmDeleteBtn').onclick = () => {
+                orders = orders.filter(x => x.id !== pendingDeleteId);
+                saveToStorage();
+                closeDeleteModal();
+                renderOrders();
+                showToast('Sipariş silindi');
+            };
+        }
+
+        function closeDeleteModal() {
+            document.getElementById('deleteModal').classList.add('hidden');
+            pendingDeleteId = null;
+        }
+
+        // iPhone Takvim (.ics) İndirme (Ön Kontrol + Teslimat Günü)
+        function downloadICS(id) {
+            const o = orders.find(x => x.id === id);
+            if (!o) return;
+            const deliveryISO = o.deliveryDate;
+            const preCheckISO = getPreCheckISO(deliveryISO);
+            const fmtICSDate = (iso) => iso.replace(/-/g, '');
+
+            const uidBase = `${o.id}-${Date.now()}@kuyumcu-siparis`;
+            const desc = `Müşteri: ${o.customerName}\\nÜrün: ${o.product}\\nTedarikçi: ${o.supplier || '-'}${o.note ? '\\nNot: ' + o.note : ''}`;
+
+            const icsContent = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//Kuyumcu Siparis Takip//TR',
+                'CALSCALE:GREGORIAN',
+                // 1. Ön Kontrol Hatırlatması (2 gün önce)
+                'BEGIN:VEVENT',
+                `UID:precheck-${uidBase}`,
+                `DTSTART;VALUE=DATE:${fmtICSDate(preCheckISO)}`,
+                `SUMMARY:Ön Kontrol: ${o.customerName} - ${o.product}`,
+                `DESCRIPTION:${desc}`,
+                'BEGIN:VALARM',
+                'TRIGGER:PT9H',
+                'ACTION:DISPLAY',
+                `DESCRIPTION:Ön Kontrol: ${o.customerName} siparişi kontrol edilecek.`,
+                'END:VALARM',
+                'END:VEVENT',
+                // 2. Teslimat Günü Hatırlatması
+                'BEGIN:VEVENT',
+                `UID:delivery-${uidBase}`,
+                `DTSTART;VALUE=DATE:${fmtICSDate(deliveryISO)}`,
+                `SUMMARY:TESLİMAT GÜNÜ: ${o.customerName} - ${o.product}`,
+                `DESCRIPTION:${desc}`,
+                'BEGIN:VALARM',
+                'TRIGGER:PT9H',
+                'ACTION:DISPLAY',
+                `DESCRIPTION:Teslimat Günü: ${o.customerName} aranacak.`,
+                'END:VALARM',
+                'END:VEVENT',
+                'END:VCALENDAR'
+            ].join('\r\n');
+
+            const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${o.customerName.replace(/\s+/g, '-')}-siparis.ics`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('iPhone Takvim dosyası (.ics) indirildi');
+        }
+
+        // Yedekleme Modal
+        function openBackupModal() {
+            document.getElementById('backupModal').classList.remove('hidden');
+        }
+        function closeBackupModal() {
+            document.getElementById('backupModal').classList.add('hidden');
+        }
+
+        function exportBackup() {
+            const blob = new Blob([JSON.stringify(orders, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `kuyumcu-siparis-yedek-${toISODate(getToday())}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Yedek dosyası indirildi');
+        }
+
+        function importBackup(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (Array.isArray(data)) {
+                        orders = data;
+                        saveToStorage();
+                        renderOrders();
+                        closeBackupModal();
+                        showToast(`${data.length} sipariş başarıyla yüklendi`);
+                    } else {
+                        showToast('Geçersiz yedek dosyası');
+                    }
+                } catch (err) {
+                    showToast('Dosya okunamadı');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        window.onload = initData;
+    </script>
+</body>
+</html>
+```
